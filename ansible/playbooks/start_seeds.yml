@@ -1,0 +1,65 @@
+---
+# Start seed nodes first so they form the gossip ring before non-seeds join.
+# Seeds in each DC are started with a brief delay between each.
+
+- name: Start DC1 seed nodes
+  hosts: dc1_seeds
+  become: true
+  gather_facts: false
+  serial: 1               # one at a time within DC
+  tasks:
+    - name: Enable and start Cassandra on seed node
+      service:
+        name: cassandra
+        state: started
+        enabled: true
+
+    - name: Wait for CQL port to be open
+      wait_for:
+        host: "{{ cassandra_listen_address }}"
+        port: "{{ cassandra_native_transport_port }}"
+        timeout: 180
+        delay: 20
+
+    - name: Verify node is Up/Normal
+      command: nodetool status
+      register: nodetool_out
+      retries: 10
+      delay: 15
+      until: "'UN ' in nodetool_out.stdout"
+      changed_when: false
+
+    - name: Pause before starting next seed
+      pause:
+        seconds: 30
+
+- name: Start DC2 seed nodes
+  hosts: dc2_seeds
+  become: true
+  gather_facts: false
+  serial: 1
+  tasks:
+    - name: Enable and start Cassandra on seed node
+      service:
+        name: cassandra
+        state: started
+        enabled: true
+
+    - name: Wait for CQL port to be open
+      wait_for:
+        host: "{{ cassandra_listen_address }}"
+        port: "{{ cassandra_native_transport_port }}"
+        timeout: 180
+        delay: 20
+
+    - name: Verify node is Up/Normal
+      command: nodetool status
+      register: nodetool_out
+      retries: 10
+      delay: 15
+      until: "'UN ' in nodetool_out.stdout"
+      changed_when: false
+
+    - name: Pause before starting next seed
+      pause:
+        seconds: 30

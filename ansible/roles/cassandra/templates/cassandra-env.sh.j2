@@ -1,0 +1,22 @@
+# cassandra-env.sh — Managed by Ansible
+# Sets JVM heap and environment for {{ inventory_hostname }}
+
+export JAVA_HOME="{{ cassandra_java_home }}"
+
+# Heap — never exceed 31GB (compressed OOPs boundary)
+export MAX_HEAP_SIZE="{{ cassandra_max_heap_size }}"
+export HEAP_NEWSIZE="{{ cassandra_heap_newsize }}"
+
+# Heap dump on OOM
+export JVM_OPTS="$JVM_OPTS -XX:+HeapDumpOnOutOfMemoryError"
+export JVM_OPTS="$JVM_OPTS -XX:HeapDumpPath={{ cassandra_heap_dump_path }}"
+
+# JMX — localhost only; tunnel via SSH for remote access
+export LOCAL_JMX=yes
+export JMX_PORT="{{ jmx_port | default('7199') }}"
+
+# Direct memory — set to match or exceed heap
+export JVM_OPTS="$JVM_OPTS -XX:MaxDirectMemorySize={{ cassandra_max_heap_size }}"
+
+# Crash log
+export JVM_OPTS="$JVM_OPTS -XX:ErrorFile={{ cassandra_log_dir }}/hs_err_pid%p.log"

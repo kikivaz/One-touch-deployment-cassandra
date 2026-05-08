@@ -1,0 +1,76 @@
+---
+# ── Cluster identity ─────────────────────────────────────────────────────────
+cassandra_cluster_name: "production-cluster"
+cassandra_version: "4.1.4"
+cassandra_user: cassandra
+cassandra_group: cassandra
+
+# Seeds — must include at least one from each DC so gossip crosses DC boundary
+cassandra_seeds:
+  - 10.0.1.11   # dc1-seed1
+  - 10.0.1.12   # dc1-seed2
+  - 10.0.2.11   # dc2-seed1
+  - 10.0.2.12   # dc2-seed2
+
+# ── Directories ──────────────────────────────────────────────────────────────
+cassandra_install_dir: /opt/cassandra
+cassandra_conf_dir: /etc/cassandra
+cassandra_log_dir: /var/log/cassandra
+cassandra_data_dirs:
+  - /data/cassandra/data          # Put on dedicated SSD mount
+cassandra_commitlog_dir: /data/cassandra/commitlog   # Separate disk from data
+cassandra_saved_caches_dir: /data/cassandra/saved_caches
+cassandra_hints_dir: /data/cassandra/hints
+
+# ── JVM Heap ─────────────────────────────────────────────────────────────────
+# Rule: min(1/4 RAM, 8GB). Never exceed 31GB (compressed OOPs boundary).
+cassandra_heap_newsize: "2G"
+cassandra_max_heap_size: "8G"    # Override per host via host_vars if RAM differs
+
+# ── Network ──────────────────────────────────────────────────────────────────
+cassandra_listen_address: "{{ ansible_default_ipv4.address }}"
+cassandra_broadcast_address: "{{ ansible_default_ipv4.address }}"
+cassandra_rpc_address: "0.0.0.0"   # bind CQL to all interfaces; clients use broadcast_rpc
+cassandra_broadcast_rpc_address: "{{ ansible_default_ipv4.address }}"
+cassandra_native_transport_port: 9042
+cassandra_storage_port: 7000
+cassandra_ssl_storage_port: 7001
+
+# ── Snitch ───────────────────────────────────────────────────────────────────
+cassandra_endpoint_snitch: GossipingPropertyFileSnitch
+
+# ── Compaction / Memtable ────────────────────────────────────────────────────
+cassandra_concurrent_compactors: 2
+cassandra_concurrent_reads: 32
+cassandra_concurrent_writes: 32
+cassandra_memtable_flush_writers: 2
+
+# ── Timeouts (ms) ────────────────────────────────────────────────────────────
+cassandra_read_request_timeout_in_ms: 5000
+cassandra_write_request_timeout_in_ms: 2000
+cassandra_request_timeout_in_ms: 10000
+
+# ── Security ─────────────────────────────────────────────────────────────────
+cassandra_authenticator: PasswordAuthenticator   # enable auth
+cassandra_authorizer: CassandraAuthorizer
+cassandra_role_manager: CassandraRoleManager
+cassandra_num_tokens: 16           # vnodes; lower = easier capacity ops
+
+# TLS — set enable_tls=true in Jenkins to activate
+enable_tls: false
+cassandra_tls_keystore_path: "{{ cassandra_conf_dir }}/ssl/keystore.jks"
+cassandra_tls_truststore_path: "{{ cassandra_conf_dir }}/ssl/truststore.jks"
+cassandra_tls_keystore_password: "changeit"       # OVERRIDE via Ansible Vault
+cassandra_tls_truststore_password: "changeit"     # OVERRIDE via Ansible Vault
+
+# ── Repair ───────────────────────────────────────────────────────────────────
+cassandra_repair_enabled: true
+cassandra_repair_cron: "0 2 * * 0"   # every Sunday at 02:00
+
+# ── System packages ──────────────────────────────────────────────────────────
+cassandra_java_package: java-11-openjdk-headless   # or openjdk-11-jdk on Debian
+cassandra_java_home: /usr/lib/jvm/java-11-openjdk
+
+# ── APT/YUM repo ─────────────────────────────────────────────────────────────
+cassandra_repo_debian_key_url: "https://downloads.apache.org/cassandra/KEYS"
+cassandra_repo_rpm_url: "https://downloads.apache.org/cassandra/redhat/41x/"

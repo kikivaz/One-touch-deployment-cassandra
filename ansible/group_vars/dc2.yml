@@ -1,0 +1,8 @@
+---
+# DC2-specific overrides
+cassandra_dc: DC2
+
+cassandra_data_dirs:
+  - /data/cassandra/data
+
+cassandra_replication_factor_dc2: 3

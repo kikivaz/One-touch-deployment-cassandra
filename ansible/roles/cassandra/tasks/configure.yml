@@ -1,0 +1,66 @@
+---
+- name: Deploy cassandra.yaml
+  template:
+    src: cassandra.yaml.j2
+    dest: "{{ cassandra_conf_dir }}/cassandra.yaml"
+    owner: "{{ cassandra_user }}"
+    group: "{{ cassandra_group }}"
+    mode: "0640"
+    backup: true
+  notify: restart cassandra
+
+- name: Deploy cassandra-env.sh
+  template:
+    src: cassandra-env.sh.j2
+    dest: "{{ cassandra_conf_dir }}/cassandra-env.sh"
+    owner: "{{ cassandra_user }}"
+    group: "{{ cassandra_group }}"
+    mode: "0640"
+  notify: restart cassandra
+
+- name: Deploy jvm.options (JVM GC tuning)
+  template:
+    src: jvm.options.j2
+    dest: "{{ cassandra_conf_dir }}/jvm.options"
+    owner: "{{ cassandra_user }}"
+    group: "{{ cassandra_group }}"
+    mode: "0640"
+  notify: restart cassandra
+
+- name: Deploy cassandra-rackdc.properties
+  template:
+    src: cassandra-rackdc.properties.j2
+    dest: "{{ cassandra_conf_dir }}/cassandra-rackdc.properties"
+    owner: "{{ cassandra_user }}"
+    group: "{{ cassandra_group }}"
+    mode: "0640"
+  notify: restart cassandra
+
+- name: Deploy systemd service unit
+  template:
+    src: cassandra.service.j2
+    dest: /etc/systemd/system/cassandra.service
+    mode: "0644"
+  notify:
+    - reload systemd
+    - restart cassandra
+
+- name: Deploy logback.xml
+  template:
+    src: logback.xml.j2
+    dest: "{{ cassandra_conf_dir }}/logback.xml"
+    owner: "{{ cassandra_user }}"
+    group: "{{ cassandra_group }}"
+    mode: "0640"
+
+- name: Enable cassandra weekly repair cron
+  cron:
+    name: "cassandra nodetool repair"
+    user: "{{ cassandra_user }}"
+    cron_file: cassandra_repair
+    special_time: "{{ cassandra_repair_cron | default(omit) }}"
+    minute:  "{{ '0'  if cassandra_repair_cron is not defined else omit }}"
+    hour:    "{{ '2'  if cassandra_repair_cron is not defined else omit }}"
+    weekday: "{{ '0'  if cassandra_repair_cron is not defined else omit }}"
+    job: "{{ cassandra_install_dir }}/bin/nodetool repair -pr 2>&1 | logger -t cassandra-repair"
+    state: "{{ 'present' if cassandra_repair_enabled else 'absent' }}"

@@ -1,0 +1,49 @@
+---
+# Run once after initial cluster bring-up.
+# Creates system keyspaces with correct NetworkTopologyStrategy replication.
+
+- name: Bootstrap keyspaces
+  hosts: dc1_seeds[0]   # run from a single node
+  become: true
+  gather_facts: false
+  vars:
+    cqlsh_cmd: >
+      cqlsh {{ cassandra_listen_address }}
+      -u {{ cassandra_admin_user }}
+      -p {{ cassandra_admin_pass }}
+  tasks:
+    - name: Create application keyspace (multi-DC NetworkTopologyStrategy)
+      command: >
+        {{ cqlsh_cmd }} --execute
+        "CREATE KEYSPACE IF NOT EXISTS app_keyspace
+         WITH replication = {
+           'class': 'NetworkTopologyStrategy',
+           'DC1': {{ cassandra_replication_factor_dc1 | default(3) }},
+           'DC2': {{ cassandra_replication_factor_dc2 | default(3) }}
+         }
+         AND durable_writes = true;"
+      changed_when: true
+
+    - name: Create monitoring keyspace (LOCAL_QUORUM, single-DC okay)
+      command: >
+        {{ cqlsh_cmd }} --execute
+        "CREATE KEYSPACE IF NOT EXISTS monitoring
+         WITH replication = {
+           'class': 'NetworkTopologyStrategy',
+           'DC1': 3,
+           'DC2': 3
+         }
+         AND durable_writes = true;"
+      changed_when: true
+
+    - name: Change default cassandra superuser password
+      command: >
+        {{ cqlsh_cmd }} --execute
+        "ALTER ROLE cassandra WITH PASSWORD='{{ cassandra_new_superuser_pass | default('changeme_vault') }}';"
+      changed_when: true
+      no_log: true
+
+    - name: Run nodetool repair on system_auth (multi-DC critical)
+      command: nodetool repair system_auth
+      changed_when: false
+      timeout: 300

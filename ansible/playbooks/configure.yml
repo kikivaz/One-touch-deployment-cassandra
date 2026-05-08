@@ -1,0 +1,8 @@
+---
+- name: Configure Cassandra cluster (all nodes)
+  hosts: cassandra_all
+  become: true
+  gather_facts: true
+  roles:
+    - role: cassandra
+      tags: [configure, security]

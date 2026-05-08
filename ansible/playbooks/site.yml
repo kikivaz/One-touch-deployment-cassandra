@@ -1,0 +1,10 @@
+---
+# site.yml — Master playbook. Runs full deploy sequence in order.
+# Use individual playbooks for partial runs; this is for a clean first deploy.
+
+- import_playbook: system_tuning.yml
+- import_playbook: install.yml
+- import_playbook: configure.yml
+- import_playbook: start_seeds.yml
+- import_playbook: start_nonseed.yml
+- import_playbook: verify.yml

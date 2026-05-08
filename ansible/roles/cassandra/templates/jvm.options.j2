@@ -1,0 +1,39 @@
+# jvm.options — Managed by Ansible
+# Cassandra 4.x — G1GC tuning
+
+-server
+
+###########
+# GC — G1GC (recommended for heaps > 4GB)
+###########
+-XX:+UseG1GC
+-XX:+ParallelRefProcEnabled
+-XX:MaxGCPauseMillis=300
+-XX:InitiatingHeapOccupancyPercent=70
+-XX:G1RSetUpdatingPauseTimePercent=5
+-XX:MaxTenuringThreshold=1
+-XX:G1HeapRegionSize=16m
+-XX:+UnlockExperimentalVMOptions
+-XX:G1NewSizePercent=5
+-XX:G1MaxNewSizePercent=30
+
+###########
+# JVM safety
+###########
+-XX:+ExitOnOutOfMemoryError
+-XX:+DisableExplicitGC
+-XX:+AlwaysPreTouch
+-XX:+UseCompressedOops       # only valid < 32GB heap
+-XX:+UseCompressedClassPointers
+-Djava.net.preferIPv4Stack=true
+
+###########
+# Debugging / logging
+###########
+-Xlog:gc*,gc+age=trace,safepoint:file={{ cassandra_log_dir }}/gc.log:utctime,pid,tags:filecount=10,filesize=10m
+
+###########
+# Performance
+###########
+-XX:+PerfDisableSharedMem
+-Djdk.nio.maxCachedBufferSize=1048576

@@ -1,0 +1,21 @@
+---
+# Role defaults — lowest priority, overridden by group_vars/host_vars
+cassandra_service_name: cassandra
+cassandra_service_state: started
+cassandra_service_enabled: true
+
+# Number of seconds to wait after starting a node before moving to the next
+cassandra_start_delay: 60
+
+# Compaction throughput (0 = unlimited, bad for prod)
+cassandra_compaction_throughput_mb_per_sec: 128
+
+# Hints
+cassandra_hinted_handoff_enabled: true
+cassandra_max_hint_window_in_ms: 10800000   # 3 hours
+
+# GC — G1GC is default for C* 4.x
+cassandra_jvm_gc: G1GC
+
+# Heap dump path
+cassandra_heap_dump_path: /var/log/cassandra/heap_dumps

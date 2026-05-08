@@ -1,0 +1,77 @@
+---
+# Rolling restart — restarts nodes one at a time, verifying health before proceeding.
+# Runs non-seeds first, then seeds last to maintain ring stability.
+
+- name: Rolling restart — non-seed nodes
+  hosts: cassandra_nonseed
+  become: true
+  gather_facts: false
+  serial: 1
+  vars:
+    restart_delay: 60    # seconds to wait after each restart; override via Jenkins -e
+  tasks:
+    - name: Drain node before restart
+      command: nodetool drain
+      changed_when: false
+      timeout: 120
+
+    - name: Restart Cassandra
+      service:
+        name: cassandra
+        state: restarted
+
+    - name: Wait for CQL port to come back
+      wait_for:
+        host: "{{ cassandra_listen_address }}"
+        port: "{{ cassandra_native_transport_port }}"
+        timeout: 300
+        delay: 30
+
+    - name: Verify node is UN after restart
+      command: nodetool status
+      register: nodetool_out
+      retries: 15
+      delay: 20
+      until: "'UN ' in nodetool_out.stdout"
+      changed_when: false
+
+    - name: Pause between nodes
+      pause:
+        seconds: "{{ restart_delay }}"
+
+- name: Rolling restart — seed nodes
+  hosts: cassandra_seeds
+  become: true
+  gather_facts: false
+  serial: 1
+  vars:
+    restart_delay: 60
+  tasks:
+    - name: Drain seed node before restart
+      command: nodetool drain
+      changed_when: false
+      timeout: 120
+
+    - name: Restart Cassandra
+      service:
+        name: cassandra
+        state: restarted
+
+    - name: Wait for CQL port to come back
+      wait_for:
+        host: "{{ cassandra_listen_address }}"
+        port: "{{ cassandra_native_transport_port }}"
+        timeout: 300
+        delay: 30
+
+    - name: Verify seed is UN after restart
+      command: nodetool status
+      register: nodetool_out
+      retries: 15
+      delay: 20
+      until: "'UN ' in nodetool_out.stdout"
+      changed_when: false
+
+    - name: Pause between seeds
+      pause:
+        seconds: "{{ restart_delay }}"

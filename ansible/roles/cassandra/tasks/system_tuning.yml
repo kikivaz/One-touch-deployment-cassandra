@@ -1,0 +1,98 @@
+---
+# OS-level tuning required by Cassandra for production
+
+- name: Install required packages
+  package:
+    name:
+      - ntp
+      - ntpdate
+      - sysstat
+      - net-tools
+      - htop
+      - iotop
+      - lsof
+    state: present
+
+- name: Disable swap (Cassandra must not swap)
+  command: swapoff -a
+  changed_when: false
+
+- name: Remove swap from fstab
+  replace:
+    path: /etc/fstab
+    regexp: '^([^#].*\s+swap\s+.*)$'
+    replace: '# \1'
+
+- name: Set vm.swappiness to 1
+  sysctl:
+    name: vm.swappiness
+    value: "1"
+    state: present
+    reload: true
+
+- name: Set kernel tuning parameters
+  sysctl:
+    name: "{{ item.name }}"
+    value: "{{ item.value }}"
+    state: present
+    reload: true
+  loop:
+    - { name: net.core.rmem_max,          value: "16777216" }
+    - { name: net.core.wmem_max,          value: "16777216" }
+    - { name: net.core.rmem_default,      value: "16777216" }
+    - { name: net.core.wmem_default,      value: "16777216" }
+    - { name: net.core.optmem_max,        value: "40960" }
+    - { name: net.ipv4.tcp_rmem,          value: "4096 87380 16777216" }
+    - { name: net.ipv4.tcp_wmem,          value: "4096 65536 16777216" }
+    - { name: net.ipv4.tcp_window_scaling, value: "1" }
+    - { name: net.ipv4.tcp_timestamps,    value: "1" }
+    - { name: net.ipv4.tcp_sack,          value: "1" }
+    - { name: vm.max_map_count,           value: "1048575" }
+    - { name: fs.file-max,               value: "1000000" }
+
+- name: Set ulimits for cassandra user
+  pam_limits:
+    domain: "{{ cassandra_user }}"
+    limit_type: "{{ item.type }}"
+    limit_item: "{{ item.item }}"
+    value: "{{ item.value }}"
+  loop:
+    - { type: soft, item: nofile,  value: "1048576" }
+    - { type: hard, item: nofile,  value: "1048576" }
+    - { type: soft, item: nproc,   value: "32768" }
+    - { type: hard, item: nproc,   value: "32768" }
+    - { type: soft, item: memlock, value: unlimited }
+    - { type: hard, item: memlock, value: unlimited }
+
+- name: Disable transparent hugepages (runtime)
+  shell: |
+    echo never > /sys/kernel/mm/transparent_hugepage/enabled
+    echo never > /sys/kernel/mm/transparent_hugepage/defrag
+  changed_when: false
+
+- name: Persist transparent hugepage disable via rc.local
+  blockinfile:
+    path: /etc/rc.local
+    create: true
+    mode: "0755"
+    marker: "# {mark} ANSIBLE MANAGED — THP disable"
+    block: |
+      echo never > /sys/kernel/mm/transparent_hugepage/enabled
+      echo never > /sys/kernel/mm/transparent_hugepage/defrag
+
+- name: Set I/O scheduler to deadline/mq-deadline for data disks
+  shell: |
+    for dev in $(lsblk -dn -o NAME | grep -E '^sd|^nvme'); do
+      if [ -f /sys/block/$dev/queue/scheduler ]; then
+        echo mq-deadline > /sys/block/$dev/queue/scheduler 2>/dev/null || \
+        echo deadline    > /sys/block/$dev/queue/scheduler 2>/dev/null || true
+      fi
+    done
+  changed_when: false
+
+- name: Set NTP service
+  service:
+    name: "{{ 'chronyd' if ansible_os_family == 'RedHat' else 'ntp' }}"
+    state: started
+    enabled: true
+  ignore_errors: true

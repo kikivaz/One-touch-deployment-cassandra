@@ -1,0 +1,100 @@
+---
+- name: Install Java
+  package:
+    name: "{{ cassandra_java_package }}"
+    state: present
+
+- name: Set JAVA_HOME system-wide
+  lineinfile:
+    path: /etc/environment
+    line: 'JAVA_HOME="{{ cassandra_java_home }}"'
+    regexp: '^JAVA_HOME='
+    create: true
+
+# ── Debian/Ubuntu ─────────────────────────────────────────────────────────
+- block:
+    - name: Install apt-transport-https and gnupg
+      apt:
+        name: [apt-transport-https, gnupg, curl]
+        state: present
+        update_cache: true
+
+    - name: Add Apache Cassandra apt key
+      apt_key:
+        url: "{{ cassandra_repo_debian_key_url }}"
+        state: present
+
+    - name: Add Cassandra apt repo
+      apt_repository:
+        repo: "deb https://downloads.apache.org/cassandra/debian {{ cassandra_version.split('.')[0:2] | join('') }}x main"
+        state: present
+        filename: cassandra
+
+    - name: Install Cassandra (apt)
+      apt:
+        name: "cassandra={{ cassandra_version }}"
+        state: present
+        update_cache: true
+  when: ansible_os_family == "Debian"
+
+# ── RHEL/CentOS/Rocky ─────────────────────────────────────────────────────
+- block:
+    - name: Add Cassandra yum repo
+      yum_repository:
+        name: cassandra
+        description: Apache Cassandra
+        baseurl: "{{ cassandra_repo_rpm_url }}"
+        gpgcheck: false
+        enabled: true
+
+    - name: Install Cassandra (yum/dnf)
+      package:
+        name: "cassandra-{{ cassandra_version }}"
+        state: present
+  when: ansible_os_family == "RedHat"
+
+- name: Create cassandra group
+  group:
+    name: "{{ cassandra_group }}"
+    system: true
+
+- name: Create cassandra user
+  user:
+    name: "{{ cassandra_user }}"
+    group: "{{ cassandra_group }}"
+    system: true
+    shell: /bin/bash
+    create_home: true
+    home: /home/cassandra
+
+- name: Create required directories
+  file:
+    path: "{{ item }}"
+    state: directory
+    owner: "{{ cassandra_user }}"
+    group: "{{ cassandra_group }}"
+    mode: "0750"
+  loop:
+    - "{{ cassandra_conf_dir }}"
+    - "{{ cassandra_log_dir }}"
+    - "{{ cassandra_commitlog_dir }}"
+    - "{{ cassandra_saved_caches_dir }}"
+    - "{{ cassandra_hints_dir }}"
+    - "{{ cassandra_heap_dump_path }}"
+    - "{{ cassandra_conf_dir }}/ssl"
+
+- name: Create data directories
+  file:
+    path: "{{ item }}"
+    state: directory
+    owner: "{{ cassandra_user }}"
+    group: "{{ cassandra_group }}"
+    mode: "0750"
+  loop: "{{ cassandra_data_dirs }}"
+
+- name: Ensure Cassandra service is disabled until fully configured
+  service:
+    name: "{{ cassandra_service_name }}"
+    state: stopped
+    enabled: false
+  ignore_errors: true

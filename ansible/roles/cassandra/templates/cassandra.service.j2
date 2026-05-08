@@ -1,0 +1,39 @@
+# cassandra.service — systemd unit — Managed by Ansible
+[Unit]
+Description=Apache Cassandra
+After=network.target nss-lookup.target
+
+[Service]
+Type=forking
+User={{ cassandra_user }}
+Group={{ cassandra_group }}
+
+Environment=CASSANDRA_HOME={{ cassandra_install_dir }}
+Environment=CASSANDRA_CONF={{ cassandra_conf_dir }}
+Environment=JAVA_HOME={{ cassandra_java_home }}
+
+ExecStart={{ cassandra_install_dir }}/bin/cassandra -p /var/run/cassandra/cassandra.pid
+ExecStop={{ cassandra_install_dir }}/bin/nodetool drain
+
+PIDFile=/var/run/cassandra/cassandra.pid
+RuntimeDirectory=cassandra
+RuntimeDirectoryMode=0755
+
+# Allow Cassandra enough time to drain on stop
+TimeoutStopSec=300
+
+# Restart on failure, but not on deliberate stop
+Restart=on-failure
+RestartSec=30s
+
+# Resource limits
+LimitNOFILE=1048576
+LimitNPROC=32768
+LimitMEMLOCK=infinity
+
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=cassandra
+
+[Install]
+WantedBy=multi-user.target

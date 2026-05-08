@@ -1,0 +1,38 @@
+---
+# Non-seed nodes join one at a time to avoid overwhelming bootstrap streams.
+# Cassandra requires that only one node bootstraps at a time.
+
+- name: Start non-seed nodes (DC1 then DC2)
+  hosts: cassandra_nonseed
+  become: true
+  gather_facts: false
+  serial: 1               # CRITICAL — never bootstrap more than 1 at a time
+  tasks:
+    - name: Start Cassandra service
+      service:
+        name: cassandra
+        state: started
+        enabled: true
+
+    - name: Wait for CQL port
+      wait_for:
+        host: "{{ cassandra_listen_address }}"
+        port: "{{ cassandra_native_transport_port }}"
+        timeout: 300
+        delay: 30
+
+    - name: Wait until node reports UN (Up/Normal)
+      command: nodetool status
+      register: nodetool_out
+      retries: 20
+      delay: 20
+      until: "'UN ' in nodetool_out.stdout"
+      changed_when: false
+
+    - name: Log node status
+      debug:
+        msg: "{{ inventory_hostname }} joined successfully"
+
+    - name: Pause before starting next node (allow streams to settle)
+      pause:
+        seconds: 60

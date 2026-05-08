@@ -1,0 +1,9 @@
+# cassandra-rackdc.properties — Managed by Ansible
+# Used by GossipingPropertyFileSnitch
+# Node: {{ inventory_hostname }}
+
+dc={{ cassandra_dc }}
+rack={{ cassandra_rack }}
+
+# prefer_local=true keeps traffic local when DC replication allows it
+prefer_local=true

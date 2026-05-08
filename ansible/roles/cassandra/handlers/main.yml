@@ -1,0 +1,10 @@
+---
+- name: reload systemd
+  systemd:
+    daemon_reload: true
+
+- name: restart cassandra
+  service:
+    name: "{{ cassandra_service_name }}"
+    state: restarted
+  listen: restart cassandra

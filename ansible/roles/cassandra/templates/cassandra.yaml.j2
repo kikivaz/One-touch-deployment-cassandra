@@ -1,0 +1,153 @@
+# cassandra.yaml — Managed by Ansible. Do NOT edit manually.
+# Cluster: {{ cassandra_cluster_name }}  Node: {{ inventory_hostname }}
+
+cluster_name: '{{ cassandra_cluster_name }}'
+num_tokens: {{ cassandra_num_tokens }}
+
+# ── Partitioner ───────────────────────────────────────────────────────────────
+partitioner: org.apache.cassandra.dht.Murmur3Partitioner
+
+# ── Data directories ──────────────────────────────────────────────────────────
+data_file_directories:
+{% for dir in cassandra_data_dirs %}
+  - {{ dir }}
+{% endfor %}
+commitlog_directory: {{ cassandra_commitlog_dir }}
+saved_caches_directory: {{ cassandra_saved_caches_dir }}
+hints_directory: {{ cassandra_hints_dir }}
+
+# ── Commitlog ─────────────────────────────────────────────────────────────────
+commitlog_sync: periodic
+commitlog_sync_period_in_ms: 10000
+commitlog_segment_size_in_mb: 32
+
+# ── Seed provider ────────────────────────────────────────────────────────────
+seed_provider:
+  - class_name: org.apache.cassandra.locator.SimpleSeedProvider
+    parameters:
+      - seeds: "{{ cassandra_seeds | join(',') }}"
+
+# ── Network ──────────────────────────────────────────────────────────────────
+listen_address: {{ cassandra_listen_address }}
+broadcast_address: {{ cassandra_broadcast_address }}
+rpc_address: {{ cassandra_rpc_address }}
+broadcast_rpc_address: {{ cassandra_broadcast_rpc_address }}
+
+storage_port: {{ cassandra_storage_port }}
+ssl_storage_port: {{ cassandra_ssl_storage_port }}
+native_transport_port: {{ cassandra_native_transport_port }}
+native_transport_max_threads: 128
+native_transport_max_requests_per_second: 0   # unlimited; set per-workload with throttling
+
+start_native_transport: true
+
+# ── Snitch ───────────────────────────────────────────────────────────────────
+endpoint_snitch: {{ cassandra_endpoint_snitch }}
+
+# ── Compaction ───────────────────────────────────────────────────────────────
+compaction_throughput_mb_per_sec: {{ cassandra_compaction_throughput_mb_per_sec }}
+concurrent_compactors: {{ cassandra_concurrent_compactors }}
+
+# ── Concurrent operations ────────────────────────────────────────────────────
+concurrent_reads: {{ cassandra_concurrent_reads }}
+concurrent_writes: {{ cassandra_concurrent_writes }}
+concurrent_counter_writes: 32
+memtable_flush_writers: {{ cassandra_memtable_flush_writers }}
+
+# ── Caches ───────────────────────────────────────────────────────────────────
+key_cache_size_in_mb: 100
+row_cache_size_in_mb: 0          # keep at 0 unless you have specific hot-row use case
+counter_cache_size_in_mb: 50
+key_cache_save_period: 14400
+
+# ── Hints ────────────────────────────────────────────────────────────────────
+hinted_handoff_enabled: {{ cassandra_hinted_handoff_enabled | lower }}
+max_hint_window_in_ms: {{ cassandra_max_hint_window_in_ms }}
+hinted_handoff_throttle_in_kb: 1024
+max_hints_delivery_threads: 2
+
+# ── Timeouts ─────────────────────────────────────────────────────────────────
+read_request_timeout_in_ms: {{ cassandra_read_request_timeout_in_ms }}
+range_request_timeout_in_ms: 10000
+write_request_timeout_in_ms: {{ cassandra_write_request_timeout_in_ms }}
+counter_write_request_timeout_in_ms: 5000
+cas_contention_timeout_in_ms: 1000
+truncate_request_timeout_in_ms: 60000
+request_timeout_in_ms: {{ cassandra_request_timeout_in_ms }}
+
+cross_node_timeout: true
+
+# ── Streaming ────────────────────────────────────────────────────────────────
+streaming_keep_alive_period_in_secs: 300
+stream_throughput_outbound_megabits_per_sec: 200
+inter_dc_stream_throughput_outbound_megabits_per_sec: 100
+
+# ── Security / Auth ──────────────────────────────────────────────────────────
+authenticator: {{ cassandra_authenticator }}
+authorizer: {{ cassandra_authorizer }}
+role_manager: {{ cassandra_role_manager }}
+roles_validity_in_ms: 2000
+permissions_validity_in_ms: 2000
+credentials_validity_in_ms: 2000
+
+# ── TLS / Encryption ─────────────────────────────────────────────────────────
+{% if enable_tls | bool %}
+server_encryption_options:
+  internode_encryption: all
+  keystore: {{ cassandra_tls_keystore_path }}
+  keystore_password: {{ cassandra_tls_keystore_password }}
+  truststore: {{ cassandra_tls_truststore_path }}
+  truststore_password: {{ cassandra_tls_truststore_password }}
+  protocol: TLSv1.2
+  algorithm: SunX509
+  store_type: JKS
+  cipher_suites:
+    - TLS_RSA_WITH_AES_256_CBC_SHA
+    - TLS_RSA_WITH_AES_128_CBC_SHA
+  require_client_auth: false
+
+client_encryption_options:
+  enabled: true
+  optional: false
+  keystore: {{ cassandra_tls_keystore_path }}
+  keystore_password: {{ cassandra_tls_keystore_password }}
+  truststore: {{ cassandra_tls_truststore_path }}
+  truststore_password: {{ cassandra_tls_truststore_password }}
+  protocol: TLSv1.2
+  store_type: JKS
+  algorithm: SunX509
+  require_client_auth: false
+{% else %}
+server_encryption_options:
+  internode_encryption: none
+
+client_encryption_options:
+  enabled: false
+  optional: false
+{% endif %}
+
+# ── GC / JMX ─────────────────────────────────────────────────────────────────
+gc_log_threshold_in_ms: 200
+gc_warn_threshold_in_ms: 1000
+
+# JMX is bound to localhost only; use SSH tunnel for remote monitoring
+jmx_port: 7199
+
+# ── Misc production settings ──────────────────────────────────────────────────
+disk_failure_policy: stop        # halt node on disk error rather than silent corruption
+commit_failure_policy: stop
+trickle_fsync: true              # reduce disk write spikes
+trickle_fsync_interval_in_kb: 10240
+batchlog_replay_throttle_in_kb: 1024
+phi_convict_threshold: 8
+dynamic_snitch_update_interval_in_ms: 100
+dynamic_snitch_reset_interval_in_ms: 600000
+dynamic_snitch_badness_threshold: 1.0
+auto_snapshot: true
+snapshot_before_compaction: false
+tombstone_warn_threshold: 1000
+tombstone_failure_threshold: 100000
+column_index_size_in_kb: 64
+batch_size_warn_threshold_in_kb: 5
+batch_size_fail_threshold_in_kb: 50
+unlogged_batch_across_partitions_warn_threshold: 10

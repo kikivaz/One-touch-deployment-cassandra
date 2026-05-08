@@ -1,0 +1,56 @@
+---
+- name: Verify Cassandra cluster health across all DCs
+  hosts: cassandra_seeds   # run checks from seed nodes only
+  become: true
+  gather_facts: false
+  tasks:
+    - name: nodetool status
+      command: nodetool status
+      register: nodetool_status
+      changed_when: false
+
+    - name: Assert no Down nodes
+      assert:
+        that:
+          - "'DN ' not in nodetool_status.stdout"
+        fail_msg: "CLUSTER HEALTH CHECK FAILED — Down nodes detected:\n{{ nodetool_status.stdout }}"
+        success_msg: "All nodes are Up/Normal"
+
+    - name: nodetool info
+      command: nodetool info
+      register: nodetool_info
+      changed_when: false
+
+    - name: Display cluster info
+      debug:
+        msg: "{{ nodetool_info.stdout_lines }}"
+
+    - name: Check ring is balanced (no exceptions)
+      command: nodetool ring
+      register: nodetool_ring
+      changed_when: false
+      ignore_errors: true
+
+    - name: Check tpstats for dropped messages
+      command: nodetool tpstats
+      register: tpstats
+      changed_when: false
+
+    - name: Warn if dropped messages exist
+      debug:
+        msg: "WARNING: Dropped messages detected — review tpstats output"
+      when: "'Dropped' in tpstats.stdout and tpstats.stdout | regex_search('Dropped\\s+[1-9]')"
+
+    - name: Verify CQL connectivity
+      command: >
+        cqlsh {{ cassandra_listen_address }}
+        -u cassandra
+        -p cassandra
+        --execute "SELECT cluster_name, data_center, rack FROM system.local;"
+      register: cql_check
+      changed_when: false
+      ignore_errors: true
+
+    - name: Display CQL check result
+      debug:
+        msg: "{{ cql_check.stdout_lines }}"

@@ -1,0 +1,13 @@
+---
+- import_tasks: system_tuning.yml
+  tags: [tuning]
+
+- import_tasks: install.yml
+  tags: [install]
+
+- import_tasks: configure.yml
+  tags: [configure]
+
+- import_tasks: security.yml
+  tags: [security]
+  when: enable_tls | bool

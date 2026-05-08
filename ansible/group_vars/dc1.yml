@@ -1,0 +1,13 @@
+---
+# DC1-specific overrides
+cassandra_dc: DC1
+
+# DC1 may have larger nodes — override heap if needed
+# cassandra_max_heap_size: "16G"
+
+# DC1-specific data paths (if dedicated mounts differ)
+cassandra_data_dirs:
+  - /data/cassandra/data
+
+# Keyspace replication factor for DC1
+cassandra_replication_factor_dc1: 3
